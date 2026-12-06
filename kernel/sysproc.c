@@ -86,6 +86,7 @@ sys_pause(void)
     acquire(&tickslock);
   }
   release(&tickslock);
+  backtrace();
   return 0;
 }
 
@@ -109,4 +110,42 @@ sys_uptime(void)
   xticks = ticks;
   release(&tickslock);
   return xticks;
+}
+
+uint64
+sys_sigalarm(void)
+{
+  int interval;
+  uint64 handler;
+
+  argint(0, &interval);
+  argaddr(1, &handler);
+
+  if (interval < 0)
+    return -1;
+
+  struct proc *p = myproc();
+  if (interval == 0) {
+    p->alarm_interval = 0;
+    return 0;
+  }
+
+  p->alarm_interval = interval;
+  p->alarm_handler = handler;
+  p->alarm_ticks = 0;
+
+  return 0;
+}
+
+uint64
+sys_sigreturn(void)
+{
+  struct proc *p = myproc();
+  if (p->alarm_inprocess == 0)
+    return -1;
+
+  *p->trapframe = p->alarm_trapframe;
+  p->alarm_inprocess = 0;
+
+  return p->trapframe->a0;
 }
